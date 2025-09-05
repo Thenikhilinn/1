@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Casino Combo — WinGo + Aviator</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0b0b0b;
+      color: #fff;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 20px;
+      background: #111;
+    }
+    header h1 { font-size: 20px; }
+    .wallet { font-size: 16px; }
+    nav {
+      display: flex;
+      background: #222;
+    }
+    nav button {
+      flex: 1;
+      padding: 12px;
+      font-size: 16px;
+      border: none;
+      cursor: pointer;
+      background: #222;
+      color: #fff;
+    }
+    nav button.active { background: #444; }
+    .game-section { display: none; padding: 20px; }
+    .game-section.active { display: block; }
+    /* WinGo */
+    .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 20px 0; }
+    .chip {
+      padding: 15px;
+      text-align: center;
+      border-radius: 10px;
+      cursor: pointer;
+      background: #333;
+    }
+    .chip.active { background: #28a745; }
+    .multis { display: flex; flex-wrap: wrap; gap: 10px; }
+    .multi {
+      flex: 1;
+      padding: 10px;
+      border-radius: 8px;
+      background: #444;
+      cursor: pointer;
+      text-align: center;
+    }
+    .multi.active { background: #17a2b8; }
+    .result-popup {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.85);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      font-size: 28px;
+      flex-direction: column;
+    }
+    .result-popup.show { display: flex; }
+    /* Aviator */
+    .aviator-game { text-align: center; margin-top: 20px; }
+    .plane { font-size: 40px; position: relative; }
+    .multiplier { font-size: 32px; margin: 20px 0; }
+    .aviator-controls input { padding: 8px; font-size: 16px; width: 100px; text-align: center; }
+    .aviator-controls button { padding: 10px 20px; margin-left: 10px; font-size: 16px; cursor: pointer; border: none; border-radius: 8px; background: #28a745; color: #fff; }
+    .crash { color: #e74c3c; font-size: 32px; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Casino Combo</h1>
+    <div class="wallet">Wallet: ₹<span id="wallet">5000</span></div>
+  </header>
+  <nav>
+    <button id="tab-wingo" class="active">WinGo</button>
+    <button id="tab-aviator">Aviator</button>
+  </nav>  <!-- WinGo Game -->  <section id="wingo" class="game-section active">
+    <h2>WinGo Game</h2>
+    <div class="chips">
+      <div class="chip">0</div>
+      <div class="chip">1</div>
+      <div class="chip">2</div>
+      <div class="chip">3</div>
+      <div class="chip">4</div>
+      <div class="chip">5</div>
+      <div class="chip">6</div>
+      <div class="chip">7</div>
+      <div class="chip">8</div>
+      <div class="chip">9</div>
+    </div>
+    <div class="multis">
+      <div class="multi">X1</div>
+      <div class="multi">X5</div>
+      <div class="multi">X10</div>
+      <div class="multi">X20</div>
+      <div class="multi">X50</div>
+      <div class="multi">X100</div>
+      <div class="multi">Random</div>
+    </div>
+    <button onclick="playWinGo()">Play</button>
+  </section>  <!-- Aviator Game -->  <section id="aviator" class="game-section">
+    <h2>Aviator Game</h2>
+    <div class="aviator-game">
+      <div id="plane" class="plane">✈️</div>
+      <div class="multiplier" id="aviator-multiplier">1.00x</div>
+      <div class="aviator-controls">
+        <input type="number" id="aviator-bet" value="100" min="10" step="10" />
+        <button onclick="startAviator()">Start</button>
+        <button onclick="cashout()" id="cashout-btn" disabled>Cashout</button>
+      </div>
+      <div id="aviator-status"></div>
+    </div>
+  </section>  <div class="result-popup" id="result-popup">
+    <div id="result-text"></div>
+    <button onclick="closeResult()">Close</button>
+  </div>  <script>
+    let wallet = 5000;
+    const walletEl = document.getElementById('wallet');
+    function updateWallet(){ walletEl.textContent = wallet; }
+
+    // Tab switching
+    const tabWingo = document.getElementById('tab-wingo');
+    const tabAviator = document.getElementById('tab-aviator');
+    const wingoSection = document.getElementById('wingo');
+    const aviatorSection = document.getElementById('aviator');
+    tabWingo.onclick = () => { tabWingo.classList.add('active'); tabAviator.classList.remove('active'); wingoSection.classList.add('active'); aviatorSection.classList.remove('active'); }
+    tabAviator.onclick = () => { tabAviator.classList.add('active'); tabWingo.classList.remove('active'); aviatorSection.classList.add('active'); wingoSection.classList.remove('active'); }
+
+    // WinGo game logic
+    let selectedChip = null, selectedMulti = 1;
+    document.querySelectorAll('.chip').forEach(chip => {
+      chip.onclick = () => { document.querySelectorAll('.chip').forEach(c => c.classList.remove('active')); chip.classList.add('active'); selectedChip = chip.textContent; };
+    });
+    document.querySelectorAll('.multi').forEach(multi => {
+      multi.onclick = () => {
+        document.querySelectorAll('.multi').forEach(m => m.classList.remove('active'));
+        multi.classList.add('active');
+        selectedMulti = multi.textContent === 'Random' ? Math.floor(Math.random()*100)+1 : parseInt(multi.textContent.substring(1));
+      }
+    });
+    function playWinGo(){
+      if(!selectedChip){ alert('Select a number!'); return; }
+      let bet = 10 * selectedMulti;
+      if(wallet < bet){ alert('Not enough balance'); return; }
+      wallet -= bet; updateWallet();
+      let result = Math.floor(Math.random()*10);
+      setTimeout(()=>{
+        if(result == selectedChip){
+          wallet += bet * 9;
+          showResult('🎉 You Won! Number was '+result);
+        } else {
+          showResult('❌ You Lost! Number was '+result);
+        }
+        updateWallet();
+      }, 1000);
+    }
+
+    // Aviator game logic
+    let aviatorInterval, aviatorMultiplier, aviatorCrashed;
+    function startAviator(){
+      let bet = parseInt(document.getElementById('aviator-bet').value);
+      if(wallet < bet){ alert('Not enough balance'); return; }
+      wallet -= bet; updateWallet();
+      document.getElementById('aviator-status').textContent = '';
+      aviatorMultiplier = 1.0;
+      aviatorCrashed = false;
+      document.getElementById('cashout-btn').disabled = false;
+      aviatorInterval = setInterval(()=>{
+        aviatorMultiplier += 0.01;
+        document.getElementById('aviator-multiplier').textContent = aviatorMultiplier.toFixed(2)+'x';
+        // random crash
+        if(Math.random() < 0.01 * aviatorMultiplier){
+          crashAviator();
+        }
+      },100);
+    }
+    function crashAviator(){
+      clearInterval(aviatorInterval);
+      aviatorCrashed = true;
+      document.getElementById('cashout-btn').disabled = true;
+      document.getElementById('aviator-status').innerHTML = '<div class="crash">💥 Crash!</div>';
+    }
+    function cashout(){
+      if(aviatorCrashed){ return; }
+      clearInterval(aviatorInterval);
+      let bet = parseInt(document.getElementById('aviator-bet').value);
+      let winAmount = Math.floor(bet * aviatorMultiplier);
+      wallet += winAmount;
+      updateWallet();
+      document.getElementById('cashout-btn').disabled = true;
+      document.getElementById('aviator-status').textContent = 'You cashed out at '+aviatorMultiplier.toFixed(2)+'x and won ₹'+winAmount;
+    }
+
+    // Result popup
+    function showResult(text){
+      document.getElementById('result-text').textContent = text;
+      document.getElementById('result-popup').classList.add('show');
+    }
+    function closeResult(){ document.getElementById('result-popup').classList.remove('show'); }
+  </script></body>
+</html>
